@@ -5,6 +5,9 @@ import {
   ArrowUpRight,
   BadgeCheck,
   BriefcaseBusiness,
+  Calculator,
+  CalendarDays,
+  ChartColumn,
   ChartNoAxesCombined,
   CircleHelp,
   Eye,
@@ -12,6 +15,7 @@ import {
   Fingerprint,
   KeyRound,
   Landmark,
+  ListChecks,
   LockKeyhole,
   LogOut,
   Plus,
@@ -24,13 +28,22 @@ import {
 } from "lucide-react";
 import { api } from "./api";
 import { decryptVault, deriveVaultKey, encryptVault } from "./crypto";
+import { CalendarPage, LossLimitBanner, RiskPage, StatsPage, TradesPage } from "./TradingPages";
+import { buildTrades, DEFAULT_RISK_SETTINGS } from "./trading";
 import type { Holding, HoldingType, User, VaultData, VaultResponse } from "./types";
 
-type View = "Overview" | "Holdings" | "Security";
+type View = "Overview" | "Trades" | "Calendar" | "Stats" | "Risk" | "Holdings" | "Security";
 
 const TYPES: HoldingType[] = ["Stock", "ETF", "Crypto", "Bond", "Cash", "Other"];
 const COLORS = ["#214c40", "#8ba69a", "#c2d881", "#e7ba75", "#8f9ab6", "#d18c77"];
-const EMPTY_VAULT: VaultData = { version: 1, currency: "USD", holdings: [] };
+const EMPTY_VAULT: VaultData = {
+  version: 2,
+  currency: "USD",
+  holdings: [],
+  executions: [],
+  journal: {},
+  settings: DEFAULT_RISK_SETTINGS,
+};
 
 function money(value: number, currency: string): string {
   return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
@@ -53,6 +66,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const trades = useMemo(() => buildTrades(vault.executions), [vault.executions]);
 
   useEffect(() => {
     api.me()
@@ -189,6 +203,10 @@ export default function App() {
     return save({ ...vault, holdings });
   }
 
+  async function updateVault(patch: Partial<Pick<VaultData, "executions" | "journal" | "settings">>): Promise<boolean> {
+    return save({ ...vault, ...patch });
+  }
+
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -198,6 +216,10 @@ export default function App() {
         <div className="workspace-label">WORKSPACE</div>
         <nav className="side-nav" aria-label="Main navigation">
           <NavButton label="Overview" active={view === "Overview"} onClick={() => setView("Overview")} icon={<ChartNoAxesCombined size={18} />} />
+          <NavButton label="Trades" active={view === "Trades"} onClick={() => setView("Trades")} icon={<ListChecks size={18} />} count={trades.filter((trade) => trade.closedAt).length} />
+          <NavButton label="Calendar" active={view === "Calendar"} onClick={() => setView("Calendar")} icon={<CalendarDays size={18} />} />
+          <NavButton label="Stats" active={view === "Stats"} onClick={() => setView("Stats")} icon={<ChartColumn size={18} />} />
+          <NavButton label="Risk" active={view === "Risk"} onClick={() => setView("Risk")} icon={<Calculator size={18} />} />
           <NavButton label="Holdings" active={view === "Holdings"} onClick={() => setView("Holdings")} icon={<BriefcaseBusiness size={18} />} count={vault.holdings.length} />
           <NavButton label="Security" active={view === "Security"} onClick={() => setView("Security")} icon={<ShieldCheck size={18} />} />
         </nav>
@@ -224,6 +246,11 @@ export default function App() {
           </div>
         </header>
         {error && <div className="global-error" role="alert">{error}<button onClick={() => setError("")} aria-label="Dismiss error"><X size={15} /></button></div>}
+        <LossLimitBanner trades={trades} settings={vault.settings} currency={vault.currency} />
+        {view === "Trades" && <TradesPage trades={trades} executions={vault.executions} journal={vault.journal} currency={vault.currency} saving={saving} onSave={updateVault} />}
+        {view === "Calendar" && <CalendarPage trades={trades} currency={vault.currency} />}
+        {view === "Stats" && <StatsPage trades={trades} journal={vault.journal} currency={vault.currency} />}
+        {view === "Risk" && <RiskPage settings={vault.settings} currency={vault.currency} saving={saving} onSave={updateVault} />}
         {view === "Overview" && (
           <Overview
             email={user.email}

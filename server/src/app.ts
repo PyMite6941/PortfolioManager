@@ -8,12 +8,15 @@ import { hashPassword, hashSessionToken, randomToken, verifyPassword } from "./s
 
 const COOKIE_NAME = "pm_session";
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const MAX_CIPHERTEXT_LENGTH = 1_000_000;
+// Room for years of fills: about 8 MB of base64 ciphertext.
+const MAX_CIPHERTEXT_LENGTH = 8_000_000;
 
 interface AppOptions {
   db: Database.Database;
   appOrigin: string;
   production?: boolean;
+  /** Set to false after creating your own account so nobody else can sign up. */
+  allowRegistration?: boolean;
 }
 
 interface AuthenticatedRequest extends Request {
@@ -28,7 +31,7 @@ function sendError(res: Response, status: number, error: string): void {
   res.status(status).json({ error });
 }
 
-export function createApp({ db, appOrigin, production = false }: AppOptions): express.Express {
+export function createApp({ db, appOrigin, production = false, allowRegistration = true }: AppOptions): express.Express {
   const app = express();
   app.disable("x-powered-by");
   if (production) app.set("trust proxy", 1);
@@ -37,6 +40,8 @@ export function createApp({ db, appOrigin, production = false }: AppOptions): ex
     res.setHeader("Cache-Control", "no-store");
     next();
   });
+  // The vault route needs room for the encrypted trade history; every other route stays small.
+  app.use("/api/vault", express.json({ limit: "12mb", strict: true }));
   app.use(express.json({ limit: "1mb", strict: true }));
   app.use(cookieParser());
 
@@ -66,7 +71,13 @@ export function createApp({ db, appOrigin, production = false }: AppOptions): ex
     });
   }
 
+  // Hashing a dummy password when the email is unknown keeps login time the same,
+  // so response timing does not reveal which emails have accounts.
+  const dummySalt = randomToken(16);
+  const dummyHash = hashPassword("not-a-real-password", dummySalt);
+
   async function createSession(userId: string, res: Response): Promise<void> {
+    db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(Date.now());
     const token = randomToken();
     const expiresAt = Date.now() + SESSION_TTL_MS;
     db.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)")
@@ -97,6 +108,7 @@ export function createApp({ db, appOrigin, production = false }: AppOptions): ex
 
   app.post("/api/auth/register", authLimiter, async (req, res, next) => {
     try {
+      if (!allowRegistration) return sendError(res, 403, "New accounts are turned off on this server.");
       const { email, password } = req.body ?? {};
       if (typeof email !== "string" || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return sendError(res, 400, "Enter a valid email address.");
@@ -137,7 +149,11 @@ export function createApp({ db, appOrigin, production = false }: AppOptions): ex
       ).get(email.trim().toLowerCase()) as {
         id: string; email: string; passwordHash: string; passwordSalt: string; vaultSalt: string;
       } | undefined;
-      if (!user || !(await verifyPassword(password, user.passwordSalt, user.passwordHash))) {
+      if (!user) {
+        await verifyPassword(password, dummySalt, await dummyHash);
+        return sendError(res, 401, "Email or password is incorrect.");
+      }
+      if (!(await verifyPassword(password, user.passwordSalt, user.passwordHash))) {
         return sendError(res, 401, "Email or password is incorrect.");
       }
       await createSession(user.id, res);

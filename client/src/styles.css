@@ -405,3 +405,57 @@ th:last-child, td:last-child { padding-right: 12px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Day-trader features: loss banner, import, calendar, stats, risk */
+.loss-banner { width: min(1110px, calc(100% - 84px)); margin: 18px auto 0; padding: 11px 14px; display: flex; align-items: flex-start; gap: 10px; border: 1px solid #f0d9b0; border-radius: 8px; background: #fdf6e8; color: #85602a; font-size: 11px; line-height: 1.5; }
+.loss-banner svg { flex: 0 0 auto; margin-top: 1px; }
+.loss-banner-hit { border-color: #ecc4bd; background: #fbeeec; color: #9c4f45; }
+.wide-dialog { width: min(720px, 100%); }
+.holding-form textarea { width: 100%; min-width: 0; outline: 0; border: 1px solid #e1e6e1; border-radius: 6px; padding: 9px 11px; color: #3c4b42; background: #fff; font: inherit; font-size: 11px; resize: vertical; }
+.holding-form textarea:focus { border-color: #9db58b; box-shadow: 0 0 0 3px rgba(145,173,120,.12); }
+.holding-form input[type="file"] { height: auto; padding: 9px 11px; }
+.mapping-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.mapping-grid > div { min-width: 0; display: grid; gap: 6px; }
+.import-summary { display: grid; gap: 5px; padding: 12px 14px; border: 1px solid #e6ebe1; border-radius: 8px; background: #f6f8f4; color: #6f7d74; font-size: 10px; }
+.import-summary strong { color: #3a4b41; font-size: 11px; }
+.import-preview { font-family: var(--mono); color: #7c887f; }
+.trade-symbol { color: #3a4b41; }
+.calendar-panel { padding: 18px 19px; }
+.calendar-nav { display: flex; gap: 6px; }
+.calendar-grid { margin-top: 16px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.calendar-weekday { padding: 0 4px 4px; color: #9aa39d; font: 9px var(--mono); letter-spacing: .4px; }
+.calendar-cell { min-height: 76px; padding: 7px 8px; display: flex; flex-direction: column; gap: 4px; border: 1px solid #eef0ed; border-radius: 7px; background: #fff; overflow: hidden; }
+.calendar-blank { border-color: transparent; background: transparent; }
+.calendar-day { color: #a1aaa4; font: 9px var(--mono); }
+.calendar-cell strong { color: #3a4b41; font: 600 11px var(--mono); font-variant-numeric: tabular-nums; }
+.calendar-cell span:last-child { color: #8d9a8f; font-size: 9px; }
+.calendar-green { border-color: #d6e8cf; background: #f1f8ec; }
+.calendar-green strong { color: #4f7a52; }
+.calendar-red { border-color: #f0d6d2; background: #fcf1ef; }
+.calendar-red strong { color: #a2564d; }
+.calendar-flat { background: #f7f8f6; }
+.stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; }
+.stat-card { min-height: 96px; }
+.stat-card .metric-value { font-size: 21px; }
+.group-panel, .risk-panel { padding: 18px 19px; }
+.group-panel table { margin-top: 10px; }
+.group-panel td { height: 42px; }
+.group-empty { margin: 16px 0 0; color: #9aa49e; font-size: 10px; }
+.risk-form { margin-top: 14px; }
+.size-result { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.size-result > div { display: grid; gap: 4px; padding: 11px 12px; border: 1px solid #e6ebe1; border-radius: 8px; background: #f6f8f4; }
+.size-result span { color: #87928b; font-size: 10px; }
+.size-result strong { color: #263a30; font: 700 18px var(--display); font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) {
+  .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .side-nav { max-width: none; display: flex; overflow-x: auto; gap: 4px; scrollbar-width: none; }
+  .side-nav .nav-item { flex: 0 0 64px; }
+  .loss-banner { width: calc(100% - 34px); }
+  .mapping-grid, .size-result { grid-template-columns: 1fr; }
+  .calendar-grid { gap: 3px; }
+  .calendar-cell { min-height: 58px; padding: 5px; }
+  .calendar-cell strong { font-size: 9px; }
+  .calendar-cell span:last-child { display: none; }
+}
