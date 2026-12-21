@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test src/crypto.test.ts"
+    "test": "node --import tsx --test src/crypto.test.ts src/trading.test.ts"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

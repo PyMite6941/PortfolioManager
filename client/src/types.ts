@@ -1,3 +1,5 @@
+import type { Execution, JournalEntry, RiskSettings } from "./trading";
+
 export type HoldingType = "Stock" | "ETF" | "Crypto" | "Bond" | "Cash" | "Other";
 
 export interface Holding {
@@ -10,10 +12,14 @@ export interface Holding {
   currentPrice: number;
 }
 
+/** Everything inside the encrypted vault. Version 1 vaults are upgraded to version 2 when opened. */
 export interface VaultData {
-  version: 1;
+  version: 2;
   currency: string;
   holdings: Holding[];
+  executions: Execution[];
+  journal: Record<string, JournalEntry>;
+  settings: RiskSettings;
 }
 
 export interface User {

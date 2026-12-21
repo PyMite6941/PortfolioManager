@@ -14,6 +14,7 @@ const databasePath = configuredDatabasePath === ":memory:" || path.isAbsolute(co
   ? configuredDatabasePath
   : path.resolve(projectRoot, configuredDatabasePath);
 const production = process.env.NODE_ENV === "production";
+const allowRegistration = process.env.ALLOW_REGISTRATION !== "false";
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("PORT must be a valid TCP port.");
 const configuredOrigin = new URL(appOrigin);
@@ -21,7 +22,7 @@ if (configuredOrigin.origin !== appOrigin) throw new Error("APP_ORIGIN must cont
 if (production && configuredOrigin.protocol !== "https:") throw new Error("APP_ORIGIN must use HTTPS in production.");
 
 const db = createDatabase(databasePath);
-const app = createApp({ db, appOrigin, production });
+const app = createApp({ db, appOrigin, production, allowRegistration });
 
 if (production) {
   const clientPath = path.resolve(__dirname, "../../client/dist");

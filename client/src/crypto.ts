@@ -1,3 +1,4 @@
+import { DATETIME_PATTERN, DEFAULT_RISK_SETTINGS, type Execution, type JournalEntry } from "./trading";
 import type { Holding, VaultData } from "./types";
 
 const PBKDF2_ITERATIONS = 600_000;
@@ -60,10 +61,24 @@ export async function decryptVault(
     key,
     toArrayBuffer(decodeBase64Url(encrypted.ciphertext)),
   );
-  const value: unknown = JSON.parse(new TextDecoder().decode(plaintext));
+  return validateVault(JSON.parse(new TextDecoder().decode(plaintext)));
+}
+
+function isFiniteNumber(value: unknown, minimum: number): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= minimum;
+}
+
+function optionalText(value: unknown, maxLength: number): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || value.length > maxLength) throw new Error("The encrypted vault contains an invalid journal entry.");
+  return value;
+}
+
+/** Checks every field of a decrypted vault and upgrades version 1 vaults to version 2. */
+export function validateVault(value: unknown): VaultData {
   if (
     typeof value !== "object" || value === null ||
-    !("version" in value) || value.version !== 1 ||
+    !("version" in value) || (value.version !== 1 && value.version !== 2) ||
     !("currency" in value) || typeof value.currency !== "string" || !CURRENCIES.has(value.currency) ||
     !("holdings" in value) || !Array.isArray(value.holdings)
   ) {
@@ -95,5 +110,72 @@ export async function decryptVault(
   if (new Set(holdings.map((holding) => holding.id)).size !== holdings.length) {
     throw new Error("The encrypted vault contains duplicate holding identifiers.");
   }
-  return { version: 1, currency: value.currency, holdings };
+  if (value.version === 1) {
+    return { version: 2, currency: value.currency, holdings, executions: [], journal: {}, settings: { ...DEFAULT_RISK_SETTINGS } };
+  }
+
+  const record = value as Record<string, unknown>;
+  if (!Array.isArray(record.executions)) throw new Error("The encrypted vault is missing its trade history.");
+  const executions: Execution[] = record.executions.map((item: unknown) => {
+    const execution = item as Record<string, unknown>;
+    if (
+      typeof item !== "object" || item === null ||
+      typeof execution.id !== "string" || execution.id.length < 1 || execution.id.length > 300 ||
+      typeof execution.symbol !== "string" || execution.symbol.length < 1 || execution.symbol.length > 15 ||
+      (execution.side !== "buy" && execution.side !== "sell") ||
+      !isFiniteNumber(execution.quantity, 0) || execution.quantity === 0 ||
+      !isFiniteNumber(execution.price, 0) || !isFiniteNumber(execution.fee, 0) ||
+      typeof execution.executedAt !== "string" || !DATETIME_PATTERN.test(execution.executedAt)
+    ) {
+      throw new Error("The encrypted vault contains an invalid trade execution.");
+    }
+    return {
+      id: execution.id,
+      symbol: execution.symbol,
+      side: execution.side,
+      quantity: execution.quantity,
+      price: execution.price,
+      fee: execution.fee,
+      executedAt: execution.executedAt,
+    };
+  });
+  if (new Set(executions.map((execution) => execution.id)).size !== executions.length) {
+    throw new Error("The encrypted vault contains duplicate executions.");
+  }
+
+  if (typeof record.journal !== "object" || record.journal === null || Array.isArray(record.journal)) {
+    throw new Error("The encrypted vault has an invalid journal.");
+  }
+  const journal: Record<string, JournalEntry> = {};
+  for (const [tradeId, item] of Object.entries(record.journal as Record<string, unknown>)) {
+    if (tradeId.length > 300 || typeof item !== "object" || item === null) throw new Error("The encrypted vault contains an invalid journal entry.");
+    const entry = item as Record<string, unknown>;
+    const cleaned: JournalEntry = {};
+    const setup = optionalText(entry.setup, 60);
+    const mistake = optionalText(entry.mistake, 60);
+    const notes = optionalText(entry.notes, 4000);
+    if (setup !== undefined) cleaned.setup = setup;
+    if (mistake !== undefined) cleaned.mistake = mistake;
+    if (notes !== undefined) cleaned.notes = notes;
+    journal[tradeId] = cleaned;
+  }
+
+  const settings = record.settings as Record<string, unknown> | null;
+  if (
+    typeof settings !== "object" || settings === null ||
+    !isFiniteNumber(settings.accountSize, 0) ||
+    !isFiniteNumber(settings.riskPercent, 0) || settings.riskPercent > 100 ||
+    !isFiniteNumber(settings.dailyLossLimit, 0)
+  ) {
+    throw new Error("The encrypted vault has invalid risk settings.");
+  }
+
+  return {
+    version: 2,
+    currency: value.currency,
+    holdings,
+    executions,
+    journal,
+    settings: { accountSize: settings.accountSize, riskPercent: settings.riskPercent, dailyLossLimit: settings.dailyLossLimit },
+  };
 }
